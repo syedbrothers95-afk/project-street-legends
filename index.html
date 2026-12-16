@@ -247,7 +247,7 @@ function startEngineAudio(){try{const AC=window.AudioContext||window.webkitAudio
 function saveGame(){try{localStorage.setItem('streetLegendsSaveV1',JSON.stringify({x:car.position.x,z:car.position.z,heading,fuel,condition,nitro,night,headlightsOn}))}catch(e){}}
 try{const saved=JSON.parse(localStorage.getItem('streetLegendsSaveV1')||'null');if(saved){car.position.set(Number(saved.x)||0,0,Number(saved.z)||0);heading=Number(saved.heading)||0;fuel=Number.isFinite(saved.fuel)?saved.fuel:78;condition=Number.isFinite(saved.condition)?saved.condition:100;nitro=Number.isFinite(saved.nitro)?saved.nitro:100;night=!!saved.night;headlightsOn=!!saved.headlightsOn;if(night){scene.background.set(0x07111f);scene.fog.color.set(0x07111f);sun.intensity=.18}}}catch(e){}
 addEventListener('pagehide',saveGame);
-addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyC')camMode=(camMode+1)%3;if(e.code==='KeyN')toggleNight();if(e.code==='KeyR')reset();if(e.code==='KeyG')toggleGarage();if(e.code==='KeyH')horn();if(e.code==='KeyL')setHeadlights(!headlightsOn);if(e.code==='KeyQ')indicator=indicator===-1?0:-1;if(e.code==='KeyE')indicator=indicator===1?0:1});addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyC')camMode=(camMode+1)%3;if(e.code==='KeyN')toggleNight();if(e.code==='KeyR')reset();if(e.code==='KeyG')toggleGarage();if(e.code==='KeyH')horn();if(e.code==='KeyL')setHeadlights(!headlightsOn);if(e.code==='KeyQ')indicator=indicator===-1?0:-1;if(e.code==='KeyE')interactNearby()});addEventListener('keyup',e=>keys[e.code]=false);
 function toggleGarage(){const el=document.querySelector('#garage');const open=el.style.display!=='grid';el.style.display=open?'grid':'none';if(open)speed=0}
 function horn(){try{const AC=window.AudioContext||window.webkitAudioContext;const a=new AC(),o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=420;g.gain.value=.035;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18);o.onended=()=>a.close()}catch(e){}toast('HONK!')}
 document.querySelector('#closeGarage').onclick=()=>document.querySelector('#garage').style.display='none';
@@ -289,8 +289,104 @@ let km=Math.round(Math.abs(speed)*3.6);document.querySelector('#speed').textCont
 fuel=Math.max(0,fuel-dt*Math.abs(speed)*.00012);document.querySelector('#fuel').textContent=Math.round(fuel)+'%';document.querySelector('#condition').textContent=Math.round(condition)+'%';document.querySelector('#nitro').textContent=Math.round(nitro)+'%';
 let mins=(16*60+30+Math.floor(elapsed*3))%(24*60);clockEl.textContent=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
 if(Math.hypot(car.position.x-66,car.position.z-62)<20&&Math.abs(speed)>8)toastOnce();
+checkContract();updateCareerUI();drawMiniMap();
 renderer.render(scene,camera)}
 let shown=false;function toastOnce(){if(!shown){shown=true;toast('DRIFT ARENA — practice your slides!')}}
+
+// BUILD 0.5 GAMEPLAY SYSTEM — Karachi contracts, service stops, minimap and progression
+const career={cash:2500,completed:0,active:0};
+const contracts=[
+ {name:'CLIFTON DELIVERY',area:'Clifton',x:180,z:90,reward:1800,desc:'Deliver the parcel to Clifton.'},
+ {name:'SADDAR PICKUP',area:'Saddar',x:-180,z:-90,reward:2200,desc:'Reach the pickup point in Saddar.'},
+ {name:'GULSHAN RUN',area:'Gulshan-e-Iqbal',x:90,z:-180,reward:2600,desc:'Complete the Gulshan delivery.'},
+ {name:'LYARI NIGHT RUN',area:'Lyari',x:-90,z:180,reward:3200,desc:'Drive to the Lyari drop point.'}
+];
+const services=[
+ {name:'SHELL FUEL STATION',type:'FUEL',x:15,z:90,cost:450},
+ {name:'KARACHI AUTO WORKS',type:'REPAIR',x:-15,z:-90,cost:650},
+ {name:'CITY PETROL PUMP',type:'FUEL',x:90,z:15,cost:450},
+ {name:'SADDAR MOTOR GARAGE',type:'REPAIR',x:-90,z:-15,cost:650}
+];
+const gameplayUI=document.createElement('div');
+gameplayUI.id='careerUI';
+gameplayUI.innerHTML='<div class="career-card"><div class="career-head">KARACHI CONTRACTS <span id="cashValue">Rs 2,500</span></div><div id="contractName">CLIFTON DELIVERY</div><small id="contractDesc">Reach the destination to collect your reward.</small><div class="career-progress"><i id="contractProgress"></i></div><div id="nearbyPrompt">Explore Karachi • E: interact nearby</div></div><canvas id="miniMap" width="180" height="180"></canvas>';
+document.body.appendChild(gameplayUI);
+const careerStyle=document.createElement('style');
+careerStyle.textContent='#careerUI{position:fixed;left:20px;top:112px;z-index:2;pointer-events:none;display:flex;gap:12px;align-items:flex-start}.career-card{width:245px;padding:12px 14px;background:rgba(5,13,20,.86);border:1px solid #41d9e866;border-radius:10px;box-shadow:0 8px 28px #0007}.career-head{display:flex;justify-content:space-between;color:#41d9e8;font-size:10px;letter-spacing:1px;font-weight:800;margin-bottom:8px}.career-head span{color:#ffc45c}#contractName{font-weight:800;letter-spacing:1px}#contractDesc{display:block;color:#a9c2cc;margin-top:4px;line-height:1.4}.career-progress{height:4px;background:#ffffff20;margin-top:10px;border-radius:8px;overflow:hidden}.career-progress i{display:block;width:0;height:100%;background:#41d9e8}#nearbyPrompt{font-size:10px;color:#ffc45c;margin-top:9px}#miniMap{width:180px;height:180px;border-radius:10px;border:1px solid #41d9e866;background:#07121ddd;box-shadow:0 8px 28px #0007}@media(max-width:700px){#careerUI{left:10px;top:105px;gap:6px}.career-card{width:190px;padding:9px}.career-card small{font-size:10px}#miniMap{width:112px;height:112px}}';
+document.head.appendChild(careerStyle);
+function makeWorldMarker(x,z,color=0x41d9e8){
+ const group=new THREE.Group();group.position.set(x,0,z);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.16,8,36),new THREE.MeshBasicMaterial({color,emissive:color}));
+ ring.rotation.x=Math.PI/2;ring.position.y=.25;group.add(ring);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.8,8,12,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.2,side:THREE.DoubleSide}));
+ beam.position.y=4;group.add(beam);scene.add(group);return group;
+}
+const contractMarker=makeWorldMarker(contracts[0].x,contracts[0].z,0x41d9e8);
+const serviceMarkers=services.map((p,i)=>makeWorldMarker(p.x,p.z,i%2?0xffa64d:0x55df91));
+function buildServiceStop(p){
+ const g=new THREE.Group();g.position.set(p.x,0,p.z);
+ cube(8,.35,5,mat(0x45494a),0,.2,0,g);
+ cube(5,3,.35,mat(0x174e5b),0,2,-2.1,g);
+ cube(5,.18,.35,yellow,0,3.6,-2.1,g);
+ for(let side of [-1,1]){
+  cube(.18,2.4,.18,white,side*2.25,1.3,.7,g);
+  cube(.85,.18,.7,mat(0xd7d8d1),side*2.25,2.5,.7,g);
+  cube(.22,1.15,.22,mat(0xbec5c5),side*2.25,.9,.7,g);
+  cube(.35,.16,.25,mat(0xd52d24),side*2.25,1.45,.7,g);
+ }
+ makeSign(p.name,p.x,5,p.z-2.5,9);
+}
+services.forEach(buildServiceStop);
+function distanceTo(x,z){return Math.hypot(car.position.x-x,car.position.z-z)}
+function nearestService(){let best=null,dist=1e9;services.forEach((p,i)=>{const d=distanceTo(p.x,p.z);if(d<dist){dist=d;best={...p,index:i,distance:d}}});return best}
+function interactNearby(){
+ const p=nearestService();
+ if(p&&p.distance<11){
+  if(p.type==='FUEL'){
+   if(fuel>=99){toast('Fuel tank is already full');return}
+   if(career.cash<p.cost){toast('Not enough cash for fuel');return}
+   career.cash-=p.cost;fuel=100;toast('Fuel refilled • Rs '+p.cost+' paid');
+  }else{
+   if(condition>=99){toast('Vehicle condition is already full');return}
+   if(career.cash<p.cost){toast('Not enough cash for repairs');return}
+   career.cash-=p.cost;condition=100;toast('Vehicle repaired • Rs '+p.cost+' paid');
+  }
+  updateCareerUI();saveGame();return;
+ }
+ if(distanceTo(0,0)<8){toggleGarage();return}
+ toast('No service nearby — find a marked fuel station or workshop');
+}
+function updateCareerUI(){
+ document.querySelector('#cashValue').textContent='Rs '+career.cash.toLocaleString('en-PK');
+ const c=contracts[career.active];document.querySelector('#contractName').textContent=c.name;
+ document.querySelector('#contractDesc').textContent=c.desc+' Destination: '+c.area;
+ const d=distanceTo(c.x,c.z),progress=Math.max(0,Math.min(100,100*(1-d/360)));
+ document.querySelector('#contractProgress').style.width=progress+'%';
+ const p=nearestService();document.querySelector('#nearbyPrompt').textContent=p.distance<11?(p.type==='FUEL'?'E: Refuel • Rs '+p.cost:'E: Repair • Rs '+p.cost):'E: interact at marked service stops';
+}
+function drawMiniMap(){
+ const canvas=document.querySelector('#miniMap'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#17232a';ctx.fillRect(0,0,w,h);
+ const scale=.31,ox=w/2-car.position.x*scale,oz=h/2-car.position.z*scale;
+ ctx.strokeStyle='#68716d';ctx.lineWidth=5;
+ for(let p=-180;p<=180;p+=90){ctx.beginPath();ctx.moveTo(ox+p*scale,0);ctx.lineTo(ox+p*scale,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,oz+p*scale);ctx.lineTo(w,oz+p*scale);ctx.stroke()}
+ ctx.fillStyle='#ffb34d';services.forEach(p=>{ctx.beginPath();ctx.arc(ox+p.x*scale,oz+p.z*scale,3.5,0,Math.PI*2);ctx.fill()});
+ const c=contracts[career.active];ctx.fillStyle='#41d9e8';ctx.beginPath();ctx.arc(ox+c.x*scale,oz+c.z*scale,5,0,Math.PI*2);ctx.fill();
+ ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-heading);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.restore();
+}
+function checkContract(){
+ const c=contracts[career.active];
+ if(distanceTo(c.x,c.z)<9){
+  career.cash+=c.reward;career.completed++;toast(c.name+' COMPLETE • +Rs '+c.reward.toLocaleString('en-PK'));
+  career.active=(career.active+1)%contracts.length;
+  const next=contracts[career.active];contractMarker.position.set(next.x,0,next.z);updateCareerUI();saveGame();
+ }
+}
+const oldSaveGame=saveGame;
+saveGame=function(){try{localStorage.setItem('streetLegendsSaveV1',JSON.stringify({x:car.position.x,z:car.position.z,heading,fuel,condition,nitro,night,headlightsOn,cash:career.cash,completed:career.completed,active:career.active}))}catch(e){}};
+try{const p=JSON.parse(localStorage.getItem('streetLegendsSaveV1')||'null');if(p){career.cash=Number.isFinite(p.cash)?p.cash:2500;career.completed=Number.isFinite(p.completed)?p.completed:0;career.active=Number.isInteger(p.active)?Math.abs(p.active)%contracts.length:0;const c=contracts[career.active];contractMarker.position.set(c.x,0,c.z)}}catch(e){}
+updateCareerUI();
+
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
