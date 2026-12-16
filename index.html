@@ -21,9 +21,9 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}
 </style>
 </head>
 <body>
-<div id="start"><div class="startbox"><h1>PROJECT <em>STREET LEGENDS</em></h1><p>KARACHI • OPEN CITY DRIVING</p><p>Welcome to the first playable build. Explore a procedurally created Karachi-inspired street, test the car and try the drift zone.</p><button id="begin">ENTER THE CITY</button><p class="note">PC keyboard recommended • Internet required for the first load (Three.js library)</p></div></div>
+<div id="start"><div class="startbox"><h1>PROJECT <em>STREET LEGENDS</em></h1><p>KARACHI • OPEN CITY DRIVING</p><p>Take the wheel, cruise through Karachi and explore the streets. This is an evolving early build.</p><button id="begin">ENTER THE CITY</button><p class="note">PC keyboard recommended • Internet required for the first load (Three.js library)</p></div></div>
 <div id="hud">
- <div class="brand"><b>PROJECT STREET LEGENDS</b><small>KARACHI • BUILD 0.1.0</small></div>
+ <div class="brand"><b>PROJECT STREET LEGENDS</b><small>KARACHI • BUILD 0.2.0</small></div>
  <div class="mission">FREE ROAM <span style="color:#41d9e8">●</span> KARACHI DISTRICT</div>
  <div class="panel stats"><div class="stat"><span>VEHICLE</span><strong>MARK X</strong></div><div class="stat"><span>ENGINE</span><strong>3.5L V6</strong></div><div class="stat"><span>FUEL</span><strong id="fuel">78%</strong></div><div class="stat"><span>CONDITION</span><strong id="condition">100%</strong></div><div class="stat"><span>TIME</span><strong id="clock">16:30</strong></div></div>
  <div class="panel help"><b>DRIVE</b> W / S accelerate & brake • A / D steer • SPACE handbrake<br><b>CAMERA</b> C change view • N day/night • R reset car<br><b>TIP</b> Explore the city and find the illuminated drift arena.</div>
@@ -55,7 +55,9 @@ const asphalt=mat(0x30363b),concrete=mat(0x777b78),white=mat(0xe5e1d4),yellow=ma
 function cube(w,h,d,material,x,y,z,group=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;group.add(o);return o}
 cube(1000,.5,1000,green,0,-.5,0);
 cube(22,.16,520,asphalt,0,.02,0);
+cube(2.4,.22,520,concrete,-12.2,.03,0);cube(2.4,.22,520,concrete,12.2,.03,0);
 cube(520,.16,22,asphalt,0,.02,0);
+cube(520,.22,2.4,concrete,0,.03,-12.2);cube(520,.22,2.4,concrete,0,.03,12.2);
 for(let z=-250;z<260;z+=12){cube(.16,.025,5,white,0,.12,z);cube(.16,.025,5,white,0,.12,z+6)}
 for(let x=-250;x<260;x+=12){cube(5,.025,.16,white,x,.12,0);cube(5,.025,.16,white,x+6,.12,0)}
 // Karachi-style blocks, shopfronts and apartment buildings
@@ -65,10 +67,52 @@ let seed=718;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294
 for(let side of [-1,1])for(let z=-240;z<250;z+=24){for(let lane=0;lane<2;lane++){let x=side*(22+lane*19),w=13+rand()*7,d=15+rand()*7,h=7+rand()*30;let b=cube(w,h,d,facade[Math.floor(rand()*facade.length)],x,h/2,z+(rand()-.5)*5);cube(w+.3,.45,d+.3,accent[Math.floor(rand()*accent.length)],x,h*.48,z+(rand()-.5)*5);for(let yy=2.2;yy<h-1;yy+=3.2)for(let xx=-w/2+1.3;xx<w/2-1;xx+=2.6){cube(.95,1.25,.12,glass,x+xx,yy,z+d/2+.08)}if(rand()>.55)cube(w+.6,.45,d+.6,mat(0x77766c),x,h+.25,z);}}
 // road lights and trees
 for(let z=-220;z<=220;z+=34){for(let s of [-1,1]){let x=s*13;cube(.22,7,.22,dark,x,3.5,z);cube(2,.15,.4,yellow,x+s*.8,7,z);let trunk=cube(.45,2,.45,mat(0x60432e),s*31,1,z+8);let crown=new THREE.Mesh(new THREE.SphereGeometry(2.4,8,7),green);crown.position.set(s*31,3.6,z+8);crown.castShadow=true;scene.add(crown)}}
-function makeCar(color=0x172b40){const g=new THREE.Group();const body=mat(color,.32,.65),trim=mat(0x10171c,.55,.35),rubber=mat(0x080a0c),rim=mat(0x9caab0,.24,.8);cube(2.05,.62,4.55,body,0,.78,0,g);cube(1.72,.68,2.2,glass,0,1.38,-.25,g);cube(1.9,.12,1.3,body,0,1.03,1.55,g);cube(1.9,.12,.8,body,0,1.03,-1.9,g);
-for(let x of [-1,1])for(let z of [-1.45,1.45]){let tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,20),rubber);tire.rotation.z=Math.PI/2;tire.position.set(x*1.04,.48,z);tire.castShadow=true;g.add(tire);let hub=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.3,16),rim);hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);g.add(hub)}
-for(let x of [-.72,.72]){cube(.35,.18,.08,mat(0xfff2c5),x,.83,2.29,g);cube(.38,.18,.08,mat(0xd82c24),x,.83,-2.29,g)}
-cube(1.8,.08,.15,trim,0,1.76,-1.18,g);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);return g}
+function makeCar(color=0x172b40){
+ const g=new THREE.Group();
+ const body=mat(color,.27,.72),bodyDark=mat(0x101820,.34,.55),rubber=mat(0x080a0c,.96),rim=mat(0xb8c3ca,.22,.9),chrome=mat(0xd1d9dc,.2,.85),glassSide=new THREE.MeshStandardMaterial({color:0x152b37,roughness:.16,metalness:.5}),lamp=new THREE.MeshStandardMaterial({color:0xfff0c7,emissive:0xffd77a,emissiveIntensity:.45}),tail=new THREE.MeshStandardMaterial({color:0xb91f20,emissive:0x650909,emissiveIntensity:.35});
+ cube(2.02,.58,4.72,body,0,.78,0,g);
+ cube(1.94,.18,1.34,body,0,1.12,1.55,g);
+ cube(1.92,.16,1.02,body,0,1.10,-1.82,g);
+ cube(1.72,.67,2.28,glassSide,0,1.43,-.22,g);
+ cube(1.82,.10,2.38,body,0,1.80,-.22,g);
+ cube(1.62,.52,.075,glassSide,0,1.47,.93,g).rotation.x=-.28;
+ cube(1.62,.48,.075,glassSide,0,1.46,-1.34,g).rotation.x=.28;
+ for(const side of [-1,1]){
+  cube(.055,.52,1.45,bodyDark,side*.87,1.45,-.2,g);
+  cube(.055,.48,.09,body,side*.88,1.46,.61,g);
+  cube(.055,.48,.09,body,side*.88,1.46,-1.02,g);
+  cube(.035,.34,1.1,glassSide,side*.895,1.48,-.18,g);
+  cube(.06,.035,.38,chrome,side*1.015,1.02,.34,g);
+  cube(.06,.035,.38,chrome,side*1.015,1.02,-.82,g);
+  cube(.16,.13,.24,body,side*1.03,1.25,.78,g);
+  cube(.24,.13,.38,body,side*1.13,1.25,.72,g);
+  cube(.035,.055,.22,chrome,side*1.025,1.02,-.25,g);
+ }
+ cube(1.88,.19,.18,bodyDark,0,.55,2.34,g);
+ cube(1.88,.18,.18,bodyDark,0,.55,-2.34,g);
+ cube(.92,.28,.055,dark,0,.78,2.435,g);
+ cube(.58,.055,.035,chrome,0,.80,2.47,g);
+ cube(.24,.08,.035,chrome,0,.91,2.47,g);
+ for(const side of [-1,1]){
+  cube(.48,.20,.07,lamp,side*.67,.91,2.39,g);
+  cube(.42,.16,.07,tail,side*.68,.88,-2.39,g);
+  cube(.28,.10,.06,mat(0xffa13b),side*.72,.68,2.39,g);
+  cube(.26,.10,.06,chrome,side*.55,.48,-2.40,g);
+ }
+ for(const x of [-1,1])for(const z of [-1.48,1.48]){
+  const wheel=new THREE.Group();wheel.position.set(x*1.03,.49,z);wheel.rotation.z=Math.PI/2;g.add(wheel);
+  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.29,24),rubber));
+  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.30,24),chrome));
+  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.315,20),rim));
+  for(let k=0;k<8;k++){const spoke=cube(.045,.29,.035,chrome,0,0,0,wheel);spoke.rotation.z=k*Math.PI/4}
+  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.32,16),bodyDark));
+ }
+ cube(.035,.16,.035,bodyDark,0,1.91,-1.18,g);
+ cube(.55,.16,.035,mat(0xe8e8df),0,.65,2.46,g);
+ cube(.55,.16,.035,mat(0xe8e8df),0,.65,-2.46,g);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ scene.add(g);return g
+}
 const car=makeCar();car.position.set(0,0,0);
 const traffic=[];for(let i=0;i<9;i++){let t=makeCar([0xeeeeea,0x9c2523,0x303b55,0xaaaaa0,0x4b655d][i%5]);t.scale.setScalar(.82);t.position.set((i%2?5:-5),0,-50-i*34);traffic.push(t)}
 // drift arena
