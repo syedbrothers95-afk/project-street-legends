@@ -50,7 +50,6 @@ const facade=[0xc8b79c,0xd5c7ae,0xb9c1bd,0xb77e61,0x9eaaa8,0xd9d0bf,0x9a9a87].ma
 const accent=[0x2c6670,0x9b3d2f,0x37634c,0x344b70].map(c=>mat(c));
 let seed=718;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 for(let side of [-1,1])for(let z=-240;z<250;z+=24){for(let lane=0;lane<2;lane++){let x=side*(22+lane*19),w=13+rand()*7,d=15+rand()*7,h=7+rand()*30;let b=cube(w,h,d,facade[Math.floor(rand()*facade.length)],x,h/2,z+(rand()-.5)*5);cube(w+.3,.45,d+.3,accent[Math.floor(rand()*accent.length)],x,h*.48,z+(rand()-.5)*5);for(let yy=2.2;yy<h-1;yy+=3.2)for(let xx=-w/2+1.3;xx<w/2-1;xx+=2.6){cube(.95,1.25,.12,glass,x+xx,yy,z+d/2+.08)}if(rand()>.55)cube(w+.6,.45,d+.6,mat(0x77766c),x,h+.25,z);}}
-}
 // road lights and trees
 for(let z=-220;z<=220;z+=34){for(let s of [-1,1]){let x=s*13;cube(.22,7,.22,dark,x,3.5,z);cube(2,.15,.4,yellow,x+s*.8,7,z);let trunk=cube(.45,2,.45,mat(0x60432e),s*31,1,z+8);let crown=new THREE.Mesh(new THREE.SphereGeometry(2.4,8,7),green);crown.position.set(s*31,3.6,z+8);crown.castShadow=true;scene.add(crown)}}
 function makeCar(color=0x172b40){const g=new THREE.Group();const body=mat(color,.32,.65),trim=mat(0x10171c,.55,.35),rubber=mat(0x080a0c),rim=mat(0x9caab0,.24,.8);cube(2.05,.62,4.55,body,0,.78,0,g);cube(1.72,.68,2.2,glass,0,1.38,-.25,g);cube(1.9,.12,1.3,body,0,1.03,1.55,g);cube(1.9,.12,.8,body,0,1.03,-1.9,g);
