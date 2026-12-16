@@ -65,6 +65,66 @@ const facade=[0xc8b79c,0xd5c7ae,0xb9c1bd,0xb77e61,0x9eaaa8,0xd9d0bf,0x9a9a87].ma
 const accent=[0x2c6670,0x9b3d2f,0x37634c,0x344b70].map(c=>mat(c));
 let seed=718;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 for(let side of [-1,1])for(let z=-240;z<250;z+=24){for(let lane=0;lane<2;lane++){let x=side*(22+lane*19),w=13+rand()*7,d=15+rand()*7,h=7+rand()*30;let b=cube(w,h,d,facade[Math.floor(rand()*facade.length)],x,h/2,z+(rand()-.5)*5);cube(w+.3,.45,d+.3,accent[Math.floor(rand()*accent.length)],x,h*.48,z+(rand()-.5)*5);for(let yy=2.2;yy<h-1;yy+=3.2)for(let xx=-w/2+1.3;xx<w/2-1;xx+=2.6){cube(.95,1.25,.12,glass,x+xx,yy,z+d/2+.08)}if(rand()>.55)cube(w+.6,.45,d+.6,mat(0x77766c),x,h+.25,z);}}
+// Expanded Karachi street grid: connected roads, crossings, sidewalks and commercial blocks
+const roadMat=mat(0x252b30,.96),sidewalkMat=mat(0x9b9a91,.95),lineMat=mat(0xe9dfbd,.8),shopColors=[0x174d5a,0x7c3027,0x355b43,0x4c426c,0x8a622c].map(c=>mat(c,.72));
+for(let p=-180;p<=180;p+=90){
+ if(p!==0){
+  cube(18,.17,520,roadMat,p,.035,0);
+  cube(520,.17,18,roadMat,0,.035,p);
+  cube(1.1,.23,520,sidewalkMat,p-10,.05,0);cube(1.1,.23,520,sidewalkMat,p+10,.05,0);
+  cube(520,.23,1.1,sidewalkMat,0,.05,p-10);cube(520,.23,1.1,sidewalkMat,0,.05,p+10);
+  for(let q=-245;q<250;q+=14){
+   cube(.16,.025,5,lineMat,p,.14,q);
+   cube(5,.025,.16,lineMat,q,.14,p);
+  }
+  // Zebra crossings at each major junction
+  for(let k=-3;k<=3;k++){
+   cube(1.25,.035,8,white,p+k*2.1,.15,p-12);
+   cube(8,.035,1.25,white,p-12,.15,p+k*2.1);
+  }
+ }
+}
+// Fill the blocks with varied Karachi apartments, markets, clinics and offices
+for(let bx=-180;bx<180;bx+=90){
+ for(let bz=-180;bz<180;bz+=90){
+  if(Math.abs(bx)<45&&Math.abs(bz)<45)continue;
+  const count=3+Math.floor(rand()*3);
+  for(let n=0;n<count;n++){
+   const x=bx-30+rand()*60,z=bz-30+rand()*60;
+   const w=10+rand()*12,d=10+rand()*12,h=7+rand()*22;
+   const base=facade[Math.floor(rand()*facade.length)];
+   cube(w,h,d,base,x,h/2,z);
+   cube(w+.35,.55,d+.35,shopColors[Math.floor(rand()*shopColors.length)],x,.45,z);
+   for(let yy=2.1;yy<h-1;yy+=3.1){
+    for(let xx=-w/2+1.4;xx<w/2-1;xx+=2.8){
+     cube(1.05,1.25,.10,glass,x+xx,yy,z+d/2+.07);
+    }
+   }
+   // Rooftop water tank and parapet, common city details
+   if(rand()>.45){
+    cube(w+.4,.45,d+.4,mat(0x77766d),x,h+.22,z);
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,1.8,12),mat(0x596a70));
+    tank.position.set(x+w*.22,h+1.25,z-d*.2);scene.add(tank);
+   }
+   // Shop awning facing the nearest street
+   if(rand()>.35){
+    cube(w*.82,.18,.9,shopColors[Math.floor(rand()*shopColors.length)],x,.95,z+d/2+.55);
+    cube(w*.82,.10,.12,white,x,.82,z+d/2+1.02);
+   }
+  }
+ }
+}
+// Karachi roadside greenery and traffic islands
+for(let p=-180;p<=180;p+=45){
+ if(p===0)continue;
+ for(const side of [-1,1]){
+  const x=p+side*13,z=35;
+  cube(2,.28,12,mat(0x77776b),x,.18,z);
+  const shrub=new THREE.Mesh(new THREE.SphereGeometry(1.35,9,7),green);
+  shrub.position.set(x,.95,z);scene.add(shrub);
+ }
+}
+
 // road lights and trees
 for(let z=-220;z<=220;z+=34){for(let s of [-1,1]){let x=s*13;cube(.22,7,.22,dark,x,3.5,z);cube(2,.15,.4,yellow,x+s*.8,7,z);let trunk=cube(.45,2,.45,mat(0x60432e),s*31,1,z+8);let crown=new THREE.Mesh(new THREE.SphereGeometry(2.4,8,7),green);crown.position.set(s*31,3.6,z+8);crown.castShadow=true;scene.add(crown)}}
 function makeCar(color=0x172b40){
