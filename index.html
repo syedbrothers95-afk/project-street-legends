@@ -30,13 +30,14 @@ canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}
 <div id="start"><div class="startbox"><h1>PROJECT <em>STREET LEGENDS</em></h1><p>KARACHI • OPEN CITY DRIVING</p><p>Take the wheel, cruise through Karachi and explore the streets. This is an evolving early build.</p><button id="begin">ENTER THE CITY</button><p class="note">PC keyboard recommended • Internet required for the first load (Three.js library)</p></div></div>
 <div id="garage"><div class="garagebox"><h2>STREET GARAGE</h2><p>MARK X • CUSTOM PAINT</p><div class="paintrow"><button data-paint="0x172b40">MIDNIGHT BLUE</button><button data-paint="0xb51f2b">RACING RED</button><button data-paint="0xe5e5df">PEARL WHITE</button></div><p>Garage controls: change your car colour, then return to the streets.</p><button class="close" id="closeGarage">BACK TO CITY</button></div></div>
 <div id="hud">
- <div class="brand"><b>PROJECT STREET LEGENDS</b><small>KARACHI • BUILD 0.2.0</small></div>
+ <div class="brand"><b>PROJECT STREET LEGENDS</b><small>KARACHI • BUILD 0.3.0</small></div>
  <div class="mission">FREE ROAM <span style="color:#41d9e8">●</span> KARACHI DISTRICT</div>
  <div class="panel stats"><div class="stat"><span>VEHICLE</span><strong>MARK X</strong></div><div class="stat"><span>ENGINE</span><strong>3.5L V6</strong></div><div class="stat"><span>FUEL</span><strong id="fuel">78%</strong></div><div class="stat"><span>CONDITION</span><strong id="condition">100%</strong></div><div class="stat"><span>NITRO</span><strong id="nitro">100%</strong></div><div class="stat"><span>TIME</span><strong id="clock">16:30</strong></div></div>
  <div class="panel help"><b>DRIVE</b> W / S accelerate & brake • A / D steer • SPACE handbrake<br><b>EXTRAS</b> SHIFT nitro • H horn • G garage<br><b>CAMERA</b> C change view • N day/night • R reset<br><b>TIP</b> Explore the city and find the illuminated drift arena.</div>
  <div class="panel speed"><strong id="speed">000</strong><br><span>KM/H&nbsp;&nbsp; <b id="gear">N</b></span></div>
  <div id="toast"></div>
 </div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 let THREE;
 try {
@@ -58,9 +59,12 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(
 scene.add(new THREE.HemisphereLight(0xd8efff,0x596052,2));
 const sun=new THREE.DirectionalLight(0xffedcf,2.2);sun.position.set(-70,120,45);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-110;sun.shadow.camera.right=110;sun.shadow.camera.top=110;sun.shadow.camera.bottom=-110;scene.add(sun);
 const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const asphalt=mat(0x30363b),concrete=mat(0x777b78),white=mat(0xe5e1d4),yellow=mat(0xe8b74f),glass= new THREE.MeshStandardMaterial({color:0x16313c,roughness:.22,metalness:.45}),dark=mat(0x111820,.55),green=mat(0x426b4d);
+const asphalt=mat(0x30363b,.96),concrete=mat(0x777b78),white=mat(0xe5e1d4),yellow=mat(0xe8b74f),glass= new THREE.MeshStandardMaterial({color:0x16313c,roughness:.22,metalness:.45}),dark=mat(0x111820,.55),green=mat(0x426b4d);
+function grainTexture(base,seed=17){const c=document.createElement('canvas');c.width=c.height=512;const q=c.getContext('2d');q.fillStyle=base;q.fillRect(0,0,512,512);let v=seed;for(let i=0;i<22000;i++){v=(v*1664525+1013904223)>>>0;const x=v%512;v=(v*1664525+1013904223)>>>0;const y=v%512;const a=.025+(v%12)/180;q.fillStyle=(v&1)?'rgba(255,255,255,'+a+')':'rgba(0,0,0,'+a+')';q.fillRect(x,y,1+(v%3),1+(v%2))}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(12,12);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}
+asphalt.map=grainTexture('#303438',42);asphalt.needsUpdate=true;
+const dustyGround=mat(0x9a9387,.98);dustyGround.map=grainTexture('#8d877b',91);dustyGround.needsUpdate=true;
 function cube(w,h,d,material,x,y,z,group=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;group.add(o);return o}
-cube(1000,.5,1000,green,0,-.5,0);
+cube(1000,.5,1000,dustyGround,0,-.5,0);
 cube(22,.16,520,asphalt,0,.02,0);
 cube(2.4,.22,520,concrete,-12.2,.03,0);cube(2.4,.22,520,concrete,12.2,.03,0);
 cube(520,.16,22,asphalt,0,.02,0);
@@ -198,13 +202,41 @@ function makeCar(color=0x172b40){
 }
 const car=makeCar();car.position.set(0,0,0);
 const traffic=[];for(let i=0;i<9;i++){let t=makeCar([0xeeeeea,0x9c2523,0x303b55,0xaaaaa0,0x4b655d][i%5]);t.scale.setScalar(.82);t.position.set((i%2?5:-5),0,-50-i*34);traffic.push(t)}
+
+const vehicleAssetUrls={
+ sedan:'https://cdn.mint.gg/owned-artifacts/781544459e0c069e93bd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6',
+ taxi:'https://cdn.mint.gg/owned-artifacts/aa0b6952637b07e03fccd815fd7ca57d2e1f9f8e5ad1c8b5bb499fccf03d0ca3',
+ rickshaw:'https://cdn.mint.gg/owned-artifacts/ac31c37e78c0bcc5af1b7a5f1066529ac9cc0fe09e390e2da34b03773446df6f',
+ motorcycle:'https://cdn.mint.gg/owned-artifacts/3e7e6206c66300fda648a0570a411fcea5dd0d38b7c32edf48e53ae11aaf799e'
+};
+async function loadRealTraffic(){
+ try{
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');const loader=new GLTFLoader();
+  const keys=Object.keys(vehicleAssetUrls);
+  const loaded=await Promise.all(keys.map(async k=>[k,(await loader.loadAsync(vehicleAssetUrls[k])).scene]));
+  const models=Object.fromEntries(loaded);
+  function putModel(group,source,length,color){
+   const model=source.clone(true);const box0=new THREE.Box3().setFromObject(model),size=box0.getSize(new THREE.Vector3());
+   const scale=length/Math.max(size.z,.01);model.scale.setScalar(scale);
+   const box=new THREE.Box3().setFromObject(model),center=box.getCenter(new THREE.Vector3());
+   model.position.set(-center.x,-box.min.y,-center.z);const paintMaterials=[];
+   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(Array.isArray(o.material)){o.material=o.material.map(m=>{const c=m.clone();if(color&&c.color)c.color.multiply(new THREE.Color(color));paintMaterials.push(c);return c})}else if(o.material){o.material=o.material.clone();if(color&&o.material.color)o.material.color.multiply(new THREE.Color(color));paintMaterials.push(o.material)}}});
+   group.clear();group.add(model);group.userData.paintMaterials=paintMaterials;group.userData.realAsset=true;
+  }
+  putModel(car,models.sedan,4.35);
+  const types=['taxi','rickshaw','motorcycle','sedan','taxi','rickshaw','motorcycle','sedan','taxi'];
+  traffic.forEach((t,i)=>putModel(t,models[types[i]],types[i]==='motorcycle'?2.25:types[i]==='rickshaw'?2.85:4.1,[null,0xf0d24d,0x9b2020,0x526b8a,0xd8d8d8][i%5]));
+  toast('REAL 3D VEHICLES LOADED');
+ }catch(error){console.warn('External vehicle models unavailable; keeping built-in vehicle models.',error);toast('Vehicle model CDN unavailable — fallback cars active')}
+}
+loadRealTraffic();
 // drift arena
 const arena=new THREE.Mesh(new THREE.RingGeometry(19,22,64),mat(0x19b7c7,.5,.2));arena.rotation.x=-Math.PI/2;arena.position.set(66,.13,62);scene.add(arena);for(let i=0;i<12;i++){let a=i*Math.PI/6;cube(1.2,.7,1.2,yellow,66+21*Math.cos(a),.35,62+21*Math.sin(a))}
 let speed=0,heading=0,steer=0,camMode=0,night=false,fuel=78,condition=100,nitro=100,elapsed=0;const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyC')camMode=(camMode+1)%3;if(e.code==='KeyN')toggleNight();if(e.code==='KeyR')reset();if(e.code==='KeyG')toggleGarage();if(e.code==='KeyH')horn()});addEventListener('keyup',e=>keys[e.code]=false);
 function toggleGarage(){const el=document.querySelector('#garage');const open=el.style.display!=='grid';el.style.display=open?'grid':'none';if(open)speed=0}
 function horn(){try{const AC=window.AudioContext||window.webkitAudioContext;const a=new AC(),o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=420;g.gain.value=.035;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18);o.onended=()=>a.close()}catch(e){}toast('HONK!')}
 document.querySelector('#closeGarage').onclick=()=>document.querySelector('#garage').style.display='none';
-document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{car.userData.paint.color.set(b.dataset.paint);toast('Paint updated')});
+document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{if(car.userData.paintMaterials){car.userData.paintMaterials.forEach(m=>{if(m.color)m.color.set(b.dataset.paint)})}else if(car.userData.paint)car.userData.paint.color.set(b.dataset.paint);toast('Paint updated')});
 function toast(s){let t=document.querySelector('#toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,2200)}
 function toggleNight(){night=!night;scene.background.set(night?0x07111f:0x91b9ca);scene.fog.color.set(night?0x07111f:0x91b9ca);sun.intensity=night?.18:2.2;scene.children.forEach(o=>{if(o.material&&o.material.emissive)o.material.emissive.set(night?0x223344:0x000000)});toast(night?'Night mode enabled':'Day mode enabled')}
 function reset(){car.position.set(0,0,0);heading=0;speed=0;toast('Vehicle reset')}
