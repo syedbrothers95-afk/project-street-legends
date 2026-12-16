@@ -257,6 +257,7 @@ function toggleNight(){night=!night;if(night&&!headlightsOn){headlightsOn=true;h
 function reset(){car.position.set(0,0,0);heading=0;speed=0;toast('Vehicle reset')}
 document.querySelector('#begin').onclick=()=>{document.querySelector('#start').style.display='none';startEngineAudio();if(engineAudio)engineAudio.ctx.resume();toast('Welcome to Karachi. Drive safe!')};
 const clockEl=document.querySelector('#clock');
+const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
 let throttle=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,hand=keys.Space;
 const accel=speed<0?5.5:(speed<18?7.2:3.8);
@@ -290,7 +291,7 @@ let mins=(16*60+30+Math.floor(elapsed*3))%(24*60);clockEl.textContent=String(Mat
 if(Math.hypot(car.position.x-66,car.position.z-62)<20&&Math.abs(speed)>8)toastOnce();
 renderer.render(scene,camera)}
 let shown=false;function toastOnce(){if(!shown){shown=true;toast('DRIFT ARENA — practice your slides!')}}
-const clock=new THREE.Clock();animate();
+animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body></html>
